@@ -1,0 +1,91 @@
+Panduan Menjalankan Fintelis (branch master)
+
+Panduan ini untuk orang yang baru pertama kali membuka repo ini. Isinya tiga bagian: cara menjalankan aplikasi di Android Studio, alur dari login sampai melihat hasil analisis kredit, dan contoh hasil memakai data dummy.
+
+Catatan versi: panduan ini mengikuti kode di branch master, yaitu versi analisis kredit nasabah. Versi manajemen keuangan berbasis Firebase (wallet, transaksi, monthly limit) yang dijelaskan di README.md ada di branch lain dan belum di-merge ke master. Karena itu akun admin@admin.com di README tidak dipakai di sini.
+
+1. Menjalankan aplikasi di Android Studio
+
+Prasyarat
+Kebutuhan	Nilai di proyek	Keterangan
+Android Studio	versi terbaru	Proyek memakai Android Gradle Plugin 8.13 dan Gradle 8.13. Versi Android Studio yang lebih lama akan meminta upgrade.
+JDK untuk Gradle	17 atau lebih baru	Pakai JDK bawaan Android Studio (JetBrains Runtime).
+Android SDK Platform	API 36	Sesuai compileSdk = 36.
+Emulator atau HP Android	Android 8.0 (API 26) ke atas	Sesuai minSdk = 26.
+Internet	saat sync pertama	Gradle mengunduh dependensi dari Google Maven, Maven Central, dan JitPack (untuk MPAndroidChart).
+
+Langkah
+
+1. Clone repo:
+2. git clone https://github.com/marvelkn/Fintelis.git
+3. Buka Android Studio, pilih File > Open, lalu pilih folder Fintelis (folder yang berisi settings.gradle.kts).
+4. Tunggu Gradle Sync selesai. Kalau muncul pesan SDK 36 belum terpasang, klik link instalasinya, atau buka Tools > SDK Manager > SDK Platforms dan centang Android API 36.
+5. Siapkan perangkat:
+    - Emulator: Tools > Device Manager > Create Virtual Device, pilih ponsel apa saja dengan system image API 26 ke atas.
+    - HP fisik: aktifkan Developer options > USB debugging, lalu sambungkan lewat kabel USB.
+6. Pastikan konfigurasi run yang terpilih adalah app, pilih perangkat di toolbar, lalu klik Run (Shift+F10 di Windows, Control+R di macOS).
+
+Aplikasi akan terpasang dengan nama Fintelis dan package com.example.fintelis.
+
+2. Alur dari login sampai hasil analisis kredit
+
+Saat dibuka, MainActivity memeriksa dua status di SharedPreferences (app_prefs): apakah onboarding sudah selesai dan apakah pengguna sudah login. Pada instalasi baru, alurnya seperti ini:
+
+1. Onboarding. Ada tiga halaman. Tekan Next dua kali, lalu Get Started.
+2. Login. Isi Phone number dan Password dengan nilai apa saja yang tidak kosong, misalnya 081234567890 dan 123456, lalu tekan Log In. 
+3. Login di versi ini masih simulasi: tidak ada pengecekan ke server atau database. Selama kedua kolom terisi, aplikasi menampilkan "Login successful" dan membuka dashboard.
+4. Dashboard. Di bagian bawah ada menu Home, Customer, Analysis, Visualization, dan Settings.
+Daftar nasabah. Tekan Customer. Tersedia tiga nasabah dummy, semuanya berstatus PENDING:
+Nama	ID	Credit Score	Risk Category
+Budi Santoso	ID-20251012001	780	LOW
+Citra Lestari	ID-20251011002	420	HIGH
+Agus Wijaya	ID-20251010003	650	MEDIUM
+
+5. Detail nasabah. Tekan salah satu nama, misalnya Budi Santoso. Halaman detail menampilkan ID, tanggal pengajuan, credit score, risk category, dan status.
+6. Analisis. Tekan Analyze Customer. Tombol ini hanya muncul untuk nasabah yang masih PENDING.
+7. Hasil analisis. Aplikasi menampilkan status akhir beserta ringkasan nama, credit score, dan risk category:
+    - Budi Santoso dan Agus Wijaya menjadi APPROVED dengan pesan bahwa nasabah layak menerima pinjaman.
+    - Citra Lestari menjadi REJECTED dengan pesan bahwa profilnya menunjukkan risiko gagal bayar yang tinggi.
+8. Dari halaman hasil:
+    - Analysis Detail membuka halaman grafik faktor penilaian.
+    - Finish kembali ke daftar nasabah. Status nasabah tadi sudah berubah, jadi tombol Analyze Customer tidak muncul lagi untuknya.
+
+Cara keputusan dibuat
+
+Keputusan di versi ini memakai aturan sederhana di kode, bukan model machine learning:
+
+- Status akhir: risk category HIGH menjadi REJECTED, selain itu APPROVED (CustomerDetailFragment.performAnalysis).
+Untuk nasabah baru yang ditambahkan lewat tombol tambah di halaman Customer, risk category dihitung dari credit score (AddCustomerFragment):
+Credit score	Risk category
+lebih dari 670	LOW
+580 sampai 670	MEDIUM
+kurang dari 580	HIGH
+
+- Grafik di Analysis Detail, persentase skor, probabilitas default, dan potensi kerugian masih berupa nilai contoh yang ditulis langsung di layout dan kode. Nilainya sama untuk semua nasabah.
+
+Mencoba nasabah sendiri
+
+Di halaman Customer, tekan tombol tambah, isi Customer Name, Customer ID, dan Credit Score (0-850), lalu tekan Save Customer. Nasabah baru masuk dengan status PENDING dan bisa dianalisis dengan langkah 5 sampai 7.
+
+3. Contoh hasil dengan data dummy
+
+Hasil analisis untuk nasabah dummy Budi Santoso (credit score 780, risk LOW):
+
+<p align="center">
+  <img src="images/hasil-analisis-budi-santoso.png" alt="Halaman hasil analisis Fintelis untuk nasabah dummy Budi Santoso dengan status APPROVED" width="300" />
+</p>
+
+Catatan dan batasan
+
+- Data tidak tersimpan permanen. Daftar nasabah disimpan di CustomerViewModel (memori). Nasabah tambahan dan perubahan status hilang ketika proses aplikasi ditutup, lalu daftar kembali ke tiga data dummy.
+- Mengulang dari onboarding. Status onboarding dan login tersimpan di SharedPreferences. Untuk mengulang alur dari awal, hapus data aplikasi lewat Settings > Apps > Fintelis > Storage > Clear storage di perangkat, uninstall aplikasinya, atau jalankan:
+- adb shell pm clear com.example.fintelis
+- Logout belum mengembalikan ke login saat aplikasi dibuka ulang. Tombol logout di Settings menghapus SharedPreferences user_session, sedangkan status login disimpan di app_prefs. Akibatnya, setelah logout lalu aplikasi dibuka ulang, aplikasi langsung masuk ke dashboard. Gunakan cara di poin sebelumnya untuk kembali ke halaman login.
+
+Troubleshooting
+Masalah	Penyebab yang mungkin	Solusi
+Sync gagal karena SDK 36 tidak ditemukan	Android SDK Platform 36 belum terpasang	Pasang lewat Tools > SDK Manager.
+Sync gagal dengan pesan versi Java	Gradle JDK di bawah 17	Settings > Build, Execution, Deployment > Build Tools > Gradle > Gradle JDK, pilih JDK 17 atau lebih baru.
+Could not resolve com.github.PhilJay:MPAndroidChart	JitPack tidak bisa diakses	Periksa koneksi atau proxy, lalu File > Sync Project with Gradle Files.
+Android Studio meminta upgrade AGP	Versi Android Studio terlalu lama untuk AGP 8.13	Perbarui Android Studio. Tidak perlu mengubah versi AGP di proyek.
+Aplikasi langsung masuk dashboard	Status login masih tersimpan	Hapus data aplikasi seperti dijelaskan di bagian Catatan.
